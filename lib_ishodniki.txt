@@ -1,0 +1,1371 @@
+
+================================================================================
+ФАЙЛ: lib\main.dart
+================================================================================
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:prakt11_chat_app/firebase_options.dart';
+import 'package:prakt11_chat_app/screens/auth_gate.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  String? initError;
+
+  final opts = DefaultFirebaseOptions.currentPlatform;
+  final hasPlaceholder =
+      opts.apiKey.startsWith('PASTE_') || opts.projectId.startsWith('PASTE_');
+
+  if (hasPlaceholder) {
+    initError =
+        'В lib/firebase_options.dart всё ещё стоят заглушки PASTE_*. '
+        'Выполните в папке проекта: flutterfire configure (после firebase login) '
+        'или вставьте реальные apiKey / projectId / appId из Firebase Console → '
+        'Project settings → ваше Web-приложение → SDK setup and configuration.';
+  } else {
+    try {
+      await Firebase.initializeApp(options: opts);
+      if (kIsWeb) {
+        FirebaseFirestore.instance.settings = const Settings(
+          persistenceEnabled: false,
+          webExperimentalForceLongPolling: true,
+        );
+      }
+    } catch (e, stackTrace) {
+      initError = e.toString();
+      debugPrint('Firebase.initializeApp failed: $e\n$stackTrace');
+    }
+  }
+
+  runApp(MessengerApp(initError: initError));
+}
+
+class MessengerApp extends StatelessWidget {
+  const MessengerApp({super.key, this.initError});
+
+  final String? initError;
+
+  @override
+  Widget build(BuildContext context) {
+    const pistachioDark = Color(0xFF4A7C59);
+    const pistachioLight = Color(0xFFE8F4EA);
+    const pistachioMuted = Color(0xFFB8D9BF);
+    const softPink = Color(0xFFF5D6E4);
+    const softPinkDark = Color(0xFFE8B8CE);
+    const creamBackground = Color(0xFFFFF8FB);
+    const borderTone = Color(0xFFD4B8C4);
+
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Firebase Chat',
+      theme: ThemeData(
+        colorScheme: const ColorScheme(
+          brightness: Brightness.light,
+          primary: pistachioDark,
+          onPrimary: Colors.white,
+          primaryContainer: pistachioLight,
+          onPrimaryContainer: Color(0xFF1E3D26),
+          secondary: softPinkDark,
+          onSecondary: Color(0xFF3A2430),
+          secondaryContainer: Color(0xFFFFE8F2),
+          onSecondaryContainer: Color(0xFF4A3040),
+          tertiary: pistachioMuted,
+          onTertiary: Color(0xFF1E3D26),
+          error: Color(0xFFB3261E),
+          onError: Colors.white,
+          surface: Colors.white,
+          onSurface: Color(0xFF2F2730),
+          surfaceContainerHighest: Color(0xFFF0E8EC),
+        ),
+        scaffoldBackgroundColor: creamBackground,
+        dividerColor: borderTone.withValues(alpha: 0.6),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: softPink,
+          foregroundColor: Color(0xFF3A2B33),
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          titleTextStyle: TextStyle(
+            color: Color(0xFF3A2B33),
+            fontWeight: FontWeight.w600,
+            fontSize: 22,
+          ),
+          iconTheme: IconThemeData(color: pistachioDark),
+          actionsIconTheme: IconThemeData(color: pistachioDark),
+          centerTitle: true,
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: pistachioDark,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+        ),
+        iconButtonTheme: IconButtonThemeData(
+          style: IconButton.styleFrom(
+            foregroundColor: pistachioDark,
+          ),
+        ),
+        cardTheme: CardThemeData(
+          elevation: 0,
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: borderTone),
+          ),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: const Color(0xFFFFF6FA),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 12,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: borderTone),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: pistachioDark, width: 1.5),
+          ),
+        ),
+        useMaterial3: true,
+      ),
+      home: initError == null
+          ? const AuthGate()
+          : _StartupErrorScreen(errorText: initError!),
+    );
+  }
+}
+
+class _StartupErrorScreen extends StatelessWidget {
+  const _StartupErrorScreen({required this.errorText});
+
+  final String errorText;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.error_outline, size: 44),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Не удалось запустить Firebase',
+                    style: Theme.of(context).textTheme.titleMedium,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    kIsWeb
+                        ? 'Заполните lib/firebase_options.dart реальными данными Web-приложения или выполните: dart pub global activate flutterfire_cli → flutterfire configure (файл перезапишется автоматически).'
+                        : 'Проверьте lib/firebase_options.dart, интернет и настройки Firebase.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  SelectableText(
+                    errorText,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+================================================================================
+ФАЙЛ: lib\firebase_options.dart
+================================================================================
+import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
+
+class DefaultFirebaseOptions {
+  static FirebaseOptions get currentPlatform {
+    if (kIsWeb) {
+      return web;
+    }
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        return android;
+      case TargetPlatform.iOS:
+      case TargetPlatform.macOS:
+        throw UnsupportedError(
+          'В Firebase нет приложения iOS/macOS: добавьте платформу в консоли '
+          'или запустите flutterfire configure.',
+        );
+      case TargetPlatform.windows:
+        return windows;
+      case TargetPlatform.linux:
+        throw UnsupportedError(
+          'Linux не настроен: добавьте платформу через flutterfire configure.',
+        );
+      default:
+        throw UnsupportedError(
+          'Платформа не поддержана: $defaultTargetPlatform',
+        );
+    }
+  }
+
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyDB_JhngsZ6CdctIc3Hp1GXtDqt0-1Ddtw',
+    appId: '1:568759927973:web:cb29445e2f7b698c84b94c',
+    messagingSenderId: '568759927973',
+    projectId: 'prakt11-2249c',
+    authDomain: 'prakt11-2249c.firebaseapp.com',
+    storageBucket: 'prakt11-2249c.firebasestorage.app',
+    measurementId: 'G-MK54X4DWJ2',
+  );
+
+  static const FirebaseOptions android = FirebaseOptions(
+    apiKey: 'AIzaSyDB_JhngsZ6CdctIc3Hp1GXtDqt0-1Ddtw',
+    appId: '1:568759927973:android:5eccd41e3283e88a84b94c',
+    messagingSenderId: '568759927973',
+    projectId: 'prakt11-2249c',
+    storageBucket: 'prakt11-2249c.firebasestorage.app',
+  );
+
+  static const FirebaseOptions windows = FirebaseOptions(
+    apiKey: 'AIzaSyDB_JhngsZ6CdctIc3Hp1GXtDqt0-1Ddtw',
+    appId: '1:568759927973:web:cb29445e2f7b698c84b94c',
+    messagingSenderId: '568759927973',
+    projectId: 'prakt11-2249c',
+    authDomain: 'prakt11-2249c.firebaseapp.com',
+    storageBucket: 'prakt11-2249c.firebasestorage.app',
+    measurementId: 'G-MK54X4DWJ2',
+  );
+}
+
+
+================================================================================
+ФАЙЛ: lib\screens\auth_gate.dart
+================================================================================
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:prakt11_chat_app/screens/login_screen.dart';
+import 'package:prakt11_chat_app/screens/users_screen.dart';
+import 'package:prakt11_chat_app/services/auth_service.dart';
+
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: AuthService.authStateChanges(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        if (snapshot.data != null) {
+          return const UsersScreen();
+        }
+
+        return const LoginScreen();
+      },
+    );
+  }
+}
+
+
+================================================================================
+ФАЙЛ: lib\screens\login_screen.dart
+================================================================================
+import 'package:flutter/material.dart';
+import 'package:prakt11_chat_app/screens/register_screen.dart';
+import 'package:prakt11_chat_app/services/auth_service.dart';
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isLoading = true);
+    try {
+      await AuthService.login(
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+    } on Exception catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Ошибка входа: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Вход',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 20),
+                    TextFormField(
+                      controller: _emailController,
+                      decoration: const InputDecoration(labelText: 'Email'),
+                      keyboardType: TextInputType.emailAddress,
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Введите email';
+                        }
+                        if (!value.contains('@')) return 'Некорректный email';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _passwordController,
+                      decoration: const InputDecoration(labelText: 'Пароль'),
+                      obscureText: true,
+                      validator: (value) {
+                        if (value == null || value.length < 6) {
+                          return 'Минимум 6 символов';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: _isLoading ? null : _submit,
+                        child: _isLoading
+                            ? const SizedBox(
+                                height: 18,
+                                width: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text('Войти'),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const RegisterScreen(),
+                          ),
+                        );
+                      },
+                      child: const Text('Создать аккаунт'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+================================================================================
+ФАЙЛ: lib\screens\register_screen.dart
+================================================================================
+import 'package:flutter/material.dart';
+import 'package:prakt11_chat_app/services/auth_service.dart';
+
+class RegisterScreen extends StatefulWidget {
+  const RegisterScreen({super.key});
+
+  @override
+  State<RegisterScreen> createState() => _RegisterScreenState();
+}
+
+class _RegisterScreenState extends State<RegisterScreen> {
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isLoading = true);
+    try {
+      await AuthService.register(
+        name: _nameController.text,
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+      if (!mounted) return;
+      Navigator.pop(context);
+    } on Exception catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Ошибка регистрации: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Регистрация')),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Регистрация',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 20),
+                    TextFormField(
+                      controller: _nameController,
+                      decoration: const InputDecoration(labelText: 'Имя'),
+                      textCapitalization: TextCapitalization.words,
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Введите имя';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _emailController,
+                      decoration: const InputDecoration(labelText: 'Email'),
+                      keyboardType: TextInputType.emailAddress,
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Введите email';
+                        }
+                        if (!value.contains('@')) return 'Некорректный email';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _passwordController,
+                      decoration: const InputDecoration(labelText: 'Пароль'),
+                      obscureText: true,
+                      validator: (value) {
+                        if (value == null || value.length < 6) {
+                          return 'Минимум 6 символов';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: _isLoading ? null : _submit,
+                        child: _isLoading
+                            ? const SizedBox(
+                                height: 18,
+                                width: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text('Зарегистрироваться'),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('У меня уже есть аккаунт'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+================================================================================
+ФАЙЛ: lib\screens\users_screen.dart
+================================================================================
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:prakt11_chat_app/screens/chat_screen.dart';
+import 'package:prakt11_chat_app/services/auth_service.dart';
+import 'package:prakt11_chat_app/services/chat_service.dart';
+import 'package:prakt11_chat_app/services/encryption_service.dart';
+
+class UsersScreen extends StatefulWidget {
+  const UsersScreen({super.key});
+
+  @override
+  State<UsersScreen> createState() => _UsersScreenState();
+}
+
+class _UsersScreenState extends State<UsersScreen> {
+  final _searchController = TextEditingController();
+  String _search = '';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        await AuthService.syncCurrentUserProfile();
+        if (mounted) setState(() {});
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось синхронизировать профиль: $e')),
+        );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  bool _matchesSearch(String name, String email) {
+    if (_search.isEmpty) return true;
+    final q = _search.toLowerCase();
+    return name.toLowerCase().contains(q) || email.toLowerCase().contains(q);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) {
+      return const SizedBox.shrink();
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Пользователи'),
+        actions: [
+          IconButton(
+            onPressed: () => AuthService.logout(),
+            icon: const Icon(Icons.logout),
+            tooltip: 'Выйти',
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (value) => setState(() => _search = value.trim()),
+              decoration: InputDecoration(
+                hintText: 'Поиск по имени или email…',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _search.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _search = '');
+                        },
+                      ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: ChatService.usersStream(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return Center(child: Text('Ошибка: ${snapshot.error}'));
+                }
+
+                final docs = snapshot.data?.docs ?? [];
+                final others = docs
+                    .where((doc) => doc.id != currentUser.uid)
+                    .toList()
+                  ..sort((a, b) {
+                    final ea =
+                        (a.data()['email']?.toString() ?? '').toLowerCase();
+                    final eb =
+                        (b.data()['email']?.toString() ?? '').toLowerCase();
+                    return ea.compareTo(eb);
+                  });
+
+                if (others.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'Других пользователей нет',
+                        style: Theme.of(context).textTheme.titleMedium,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  );
+                }
+
+                final filtered = others.where((doc) {
+                  final userData = doc.data();
+                  final email = userData['email']?.toString() ?? '';
+                  final name = (userData['name']?.toString() ?? '').trim();
+                  return _matchesSearch(name, email);
+                }).toList();
+
+                if (filtered.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'Пользователи не найдены',
+                        style: Theme.of(context).textTheme.titleMedium,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  );
+                }
+
+                return ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+                  itemCount: filtered.length,
+                  separatorBuilder: (_, int index) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final doc = filtered[index];
+                    final userData = doc.data();
+                    final userId = doc.id;
+                    final email = userData['email']?.toString() ?? 'Без email';
+                    final name = (userData['name']?.toString() ?? '').trim();
+                    final displayTitle = name.isNotEmpty ? name : email;
+                    final chatId = ChatService.buildChatId(
+                      currentUser.uid,
+                      userId,
+                    );
+
+                    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                      stream: ChatService.chatStream(chatId),
+                      builder: (context, chatSnapshot) {
+                        final chatData = chatSnapshot.data?.data();
+                        final encryptedLastMessage =
+                            chatData?['lastMessage']?.toString();
+                        final lastMessageAt =
+                            chatData?['lastMessageAt'] as Timestamp?;
+                        final lastMessage = encryptedLastMessage == null
+                            ? 'Нет сообщений'
+                            : _safeDecrypt(encryptedLastMessage);
+                        final lastMessageTime = lastMessageAt == null
+                            ? ''
+                            : DateFormat('HH:mm').format(lastMessageAt.toDate());
+
+                        final letter = displayTitle.isEmpty
+                            ? '?'
+                            : displayTitle.substring(0, 1).toUpperCase();
+
+                        return Card(
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => ChatScreen(
+                                    peerId: userId,
+                                    peerDisplayName: displayTitle,
+                                    peerEmail: email,
+                                  ),
+                                ),
+                              );
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                children: [
+                                  CircleAvatar(
+                                    backgroundColor: const Color(0xFFE8F4EA),
+                                    foregroundColor: const Color(0xFF4A7C59),
+                                    child: Text(letter),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          displayTitle,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                        ),
+                                        if (name.isNotEmpty)
+                                          Text(
+                                            email,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          lastMessage,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurface
+                                                    .withValues(alpha: 0.72),
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (lastMessageTime.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(left: 8),
+                                      child: Text(
+                                        lastMessageTime,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelMedium,
+                                      ),
+                                    ),
+                                  Icon(
+                                    Icons.chat_bubble_outline,
+                                    color: Theme.of(context).colorScheme.primary,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _safeDecrypt(String encryptedText) {
+    try {
+      return EncryptionService.decryptText(encryptedText);
+    } catch (_) {
+      return '[Ошибка расшифровки]';
+    }
+  }
+}
+
+
+================================================================================
+ФАЙЛ: lib\screens\chat_screen.dart
+================================================================================
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:prakt11_chat_app/services/chat_service.dart';
+import 'package:prakt11_chat_app/services/encryption_service.dart';
+import 'package:prakt11_chat_app/widgets/message_bubble.dart';
+
+class ChatScreen extends StatefulWidget {
+  const ChatScreen({
+    super.key,
+    required this.peerId,
+    required this.peerDisplayName,
+    required this.peerEmail,
+  });
+
+  final String peerId;
+  final String peerDisplayName;
+  final String peerEmail;
+
+  @override
+  State<ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends State<ChatScreen> {
+  final _controller = TextEditingController();
+  final _scrollController = ScrollController();
+  bool _isSending = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = _controller.text.trim();
+    if (text.isEmpty) return;
+
+    setState(() => _isSending = true);
+    try {
+      await ChatService.sendMessage(
+        receiverId: widget.peerId,
+        plainText: text,
+      );
+      _controller.clear();
+    } on Exception catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Ошибка отправки: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) {
+      return const SizedBox.shrink();
+    }
+
+    final chatId = ChatService.buildChatId(currentUser.uid, widget.peerId);
+    final showSubtitle = widget.peerDisplayName != widget.peerEmail;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Text(widget.peerDisplayName),
+            if (showSubtitle)
+              Text(
+                widget.peerEmail,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withValues(alpha: 0.65),
+                    ),
+              ),
+          ],
+        ),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFFFFF8FB),
+                    Color(0xFFE8F4EA),
+                  ],
+                  stops: [0.0, 1.0],
+                ),
+              ),
+              child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: ChatService.messagesStream(chatId),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (snapshot.hasError) {
+                    return Center(child: Text('Ошибка: ${snapshot.error}'));
+                  }
+
+                  final docs = snapshot.data?.docs ?? [];
+                  if (docs.isEmpty) {
+                    return Center(
+                      child: Text(
+                        'Сообщений пока нет',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurface
+                                  .withValues(alpha: 0.55),
+                            ),
+                      ),
+                    );
+                  }
+
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (_scrollController.hasClients) {
+                      _scrollController.jumpTo(
+                        _scrollController.position.maxScrollExtent,
+                      );
+                    }
+                  });
+
+                  return ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    itemCount: docs.length,
+                    itemBuilder: (context, index) {
+                      final data = docs[index].data();
+                      final senderId = data['senderId']?.toString() ?? '';
+                      final encryptedText = data['text']?.toString() ?? '';
+                      final timestamp = data['timestamp'] as Timestamp?;
+                      final isMe = senderId == currentUser.uid;
+
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          left: isMe ? 56 : 12,
+                          right: isMe ? 12 : 56,
+                          top: 4,
+                          bottom: 4,
+                        ),
+                        child: MessageBubble(
+                          text: _safeDecrypt(encryptedText),
+                          time: timestamp?.toDate(),
+                          isMe: isMe,
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Material(
+              elevation: 6,
+              shadowColor: const Color(0xFF4A7C59).withValues(alpha: 0.12),
+              color: Theme.of(context).colorScheme.surface,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _controller,
+                        minLines: 1,
+                        maxLines: 4,
+                        textInputAction: TextInputAction.send,
+                        decoration: const InputDecoration(
+                          hintText: 'Введите сообщение',
+                          border: OutlineInputBorder(),
+                        ),
+                        onSubmitted: (_) {
+                          if (!_isSending) _send();
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      onPressed: _isSending ? null : _send,
+                      icon: const Icon(Icons.send_rounded),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _safeDecrypt(String encryptedText) {
+    try {
+      return EncryptionService.decryptText(encryptedText);
+    } catch (_) {
+      return '[Ошибка расшифровки]';
+    }
+  }
+}
+
+
+================================================================================
+ФАЙЛ: lib\services\auth_service.dart
+================================================================================
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+class AuthService {
+  AuthService._();
+
+  static final FirebaseAuth _auth = FirebaseAuth.instance;
+  static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  static Stream<User?> authStateChanges() => _auth.authStateChanges();
+
+  static User? get currentUser => _auth.currentUser;
+
+  static Future<void> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    final normalizedEmail = email.trim();
+    final displayName = name.trim();
+    final credential = await _auth.createUserWithEmailAndPassword(
+      email: normalizedEmail,
+      password: password.trim(),
+    );
+
+    final user = credential.user;
+    if (user == null) return;
+
+    if (displayName.isNotEmpty) {
+      await user.updateDisplayName(displayName);
+      await user.reload();
+    }
+
+    await _upsertUserDocument(
+      uid: user.uid,
+      email: user.email ?? normalizedEmail,
+      name: displayName.isNotEmpty
+          ? displayName
+          : (user.displayName ?? ''),
+    );
+  }
+
+  static Future<void> login({
+    required String email,
+    required String password,
+  }) async {
+    final normalizedEmail = email.trim();
+    final credential = await _auth.signInWithEmailAndPassword(
+      email: normalizedEmail,
+      password: password.trim(),
+    );
+    final user = credential.user;
+    if (user == null) return;
+
+    await _upsertUserDocument(
+      uid: user.uid,
+      email: user.email ?? normalizedEmail,
+      name: user.displayName ?? '',
+    );
+  }
+
+  static Future<void> syncCurrentUserProfile() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+
+    await _upsertUserDocument(
+      uid: user.uid,
+      email: user.email ?? '',
+      name: user.displayName ?? '',
+    );
+  }
+
+  static Future<void> logout() async {
+    await _auth.signOut();
+  }
+
+  static Future<void> _upsertUserDocument({
+    required String uid,
+    required String email,
+    required String name,
+  }) async {
+    final userDoc = _firestore.collection('users').doc(uid);
+    final existing = await userDoc.get();
+
+    final payload = <String, dynamic>{
+      'uid': uid,
+      'email': email,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    if (name.isNotEmpty) {
+      payload['name'] = name;
+    }
+
+    if (!existing.exists) {
+      payload['createdAt'] = FieldValue.serverTimestamp();
+    }
+
+    await userDoc.set(payload, SetOptions(merge: true));
+  }
+}
+
+
+================================================================================
+ФАЙЛ: lib\services\chat_service.dart
+================================================================================
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:prakt11_chat_app/services/encryption_service.dart';
+
+class ChatService {
+  ChatService._();
+
+  static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  static final FirebaseAuth _auth = FirebaseAuth.instance;
+
+  static String buildChatId(String firstUid, String secondUid) {
+    final pair = [firstUid, secondUid]..sort();
+    return '${pair.first}_${pair.last}';
+  }
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> usersStream() {
+    return _firestore.collection('users').snapshots();
+  }
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> messagesStream(
+    String chatId,
+  ) {
+    return _firestore
+        .collection('chats')
+        .doc(chatId)
+        .collection('messages')
+        .orderBy('timestamp')
+        .snapshots();
+  }
+
+  static Stream<DocumentSnapshot<Map<String, dynamic>>> chatStream(
+    String chatId,
+  ) {
+    return _firestore.collection('chats').doc(chatId).snapshots();
+  }
+
+  static Future<void> sendMessage({
+    required String receiverId,
+    required String plainText,
+  }) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) return;
+
+    final trimmedMessage = plainText.trim();
+    if (trimmedMessage.isEmpty) return;
+
+    final senderId = currentUser.uid;
+    final chatId = buildChatId(senderId, receiverId);
+    final encryptedMessage = EncryptionService.encryptText(trimmedMessage);
+    final now = FieldValue.serverTimestamp();
+
+    final chatDoc = _firestore.collection('chats').doc(chatId);
+    final messageDoc = chatDoc.collection('messages').doc();
+
+    final batch = _firestore.batch();
+
+    batch.set(chatDoc, {
+      'chatId': chatId,
+      'participants': [senderId, receiverId],
+      'lastMessage': encryptedMessage,
+      'lastMessageSenderId': senderId,
+      'lastMessageAt': now,
+    }, SetOptions(merge: true));
+
+    batch.set(messageDoc, {
+      'messageId': messageDoc.id,
+      'chatId': chatId,
+      'senderId': senderId,
+      'receiverId': receiverId,
+      'text': encryptedMessage,
+      'timestamp': now,
+    });
+
+    await batch.commit();
+  }
+}
+
+
+================================================================================
+ФАЙЛ: lib\services\encryption_service.dart
+================================================================================
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
+import 'package:encrypt/encrypt.dart';
+
+class EncryptionService {
+  EncryptionService._();
+
+  static const String _secret = 'prakt11_super_secret_key_for_aes_2026';
+  static const String _ivCipherSeparator = ':';
+
+  static final Key _key = Key(_createAesKey());
+  static final IV _legacyIv = IV.fromLength(16);
+  static final Encrypter _encrypter = Encrypter(AES(_key));
+
+  static Uint8List _createAesKey() {
+    final digest = sha256.convert(utf8.encode(_secret));
+    return Uint8List.fromList(digest.bytes);
+  }
+
+  static String encryptText(String plainText) {
+    final iv = IV.fromSecureRandom(16);
+    final encrypted = _encrypter.encrypt(plainText, iv: iv);
+    return '${iv.base64}$_ivCipherSeparator${encrypted.base64}';
+  }
+
+  static String decryptText(String stored) {
+    final sep = stored.indexOf(_ivCipherSeparator);
+    if (sep > 0 && sep < stored.length - 1) {
+      final iv = IV.fromBase64(stored.substring(0, sep));
+      final cipher = Encrypted.fromBase64(stored.substring(sep + 1));
+      return _encrypter.decrypt(cipher, iv: iv);
+    }
+    return _encrypter.decrypt64(stored, iv: _legacyIv);
+  }
+}
+
+
+================================================================================
+ФАЙЛ: lib\widgets\message_bubble.dart
+================================================================================
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+class MessageBubble extends StatelessWidget {
+  const MessageBubble({
+    super.key,
+    required this.text,
+    required this.time,
+    required this.isMe,
+  });
+
+  final String text;
+  final DateTime? time;
+  final bool isMe;
+
+  static const Color _sentFill = Color(0xFFC5E4CC);
+  static const Color _sentBorder = Color(0xFF8FBC99);
+  static const Color _recvFill = Color(0xFFF5D6E4);
+  static const Color _recvBorder = Color(0xFFE0B3C8);
+
+  @override
+  Widget build(BuildContext context) {
+    final bubbleColor = isMe ? _sentFill : _recvFill;
+    final borderColor = isMe ? _sentBorder : _recvBorder;
+    final align = isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start;
+
+    return Column(
+      crossAxisAlignment: align,
+      children: [
+        Container(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.of(context).size.width * 0.78,
+          ),
+          margin: const EdgeInsets.symmetric(vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: bubbleColor,
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(16),
+              topRight: const Radius.circular(16),
+              bottomLeft: Radius.circular(isMe ? 16 : 4),
+              bottomRight: Radius.circular(isMe ? 4 : 16),
+            ),
+            border: Border.all(color: borderColor.withValues(alpha: 0.55)),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF2F2730).withValues(alpha: 0.06),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Text(
+            text,
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: const Color(0xFF2F2730),
+                  height: 1.35,
+                ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 2, left: 4, right: 4),
+          child: Text(
+            time == null ? '…' : DateFormat('HH:mm').format(time!),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.55),
+                ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+

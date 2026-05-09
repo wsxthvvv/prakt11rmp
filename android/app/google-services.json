@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "568759927973",
+    "project_id": "prakt11-2249c",
+    "storage_bucket": "prakt11-2249c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:568759927973:android:5eccd41e3283e88a84b94c",
+        "android_client_info": {
+          "package_name": "com.example.prakt11_chat_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDu5zMh4IluqpnsNuiuBMwYxt9TmwWdybc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
